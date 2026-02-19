@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block title %}InvestAnalyzer{% endblock %}</title>
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] },
+          colors: {
+            brand: { DEFAULT: '#22d3ee', dark: '#0e7490' }
+          }
+        }
+      }
+    }
+  </script>
+
+  <!-- Alpine.js -->
+  <script defer src="https://unpkg.com/alpinejs@3.x.x/dist/cdn.min.js"></script>
+
+  <!-- marked.js for Markdown rendering -->
+  <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+
+  <style>
+    [x-cloak] { display: none !important; }
+
+    /* Custom scrollbar */
+    ::-webkit-scrollbar { width: 5px; height: 5px; }
+    ::-webkit-scrollbar-track { background: #0f172a; }
+    ::-webkit-scrollbar-thumb { background: #334155; border-radius: 3px; }
+    ::-webkit-scrollbar-thumb:hover { background: #475569; }
+
+    /* Markdown rendered styles */
+    .md-body h1 { font-size: 1.6rem; font-weight: 700; color: #f1f5f9; margin: 1.75rem 0 0.75rem; }
+    .md-body h2 { font-size: 1.25rem; font-weight: 600; color: #e2e8f0; margin: 1.5rem 0 0.6rem;
+                  padding-bottom: 0.4rem; border-bottom: 1px solid #334155; }
+    .md-body h3 { font-size: 1.05rem; font-weight: 600; color: #cbd5e1; margin: 1.25rem 0 0.5rem; }
+    .md-body p  { color: #94a3b8; line-height: 1.75; margin: 0.6rem 0; }
+    .md-body strong { color: #f1f5f9; }
+    .md-body em  { color: #94a3b8; }
+    .md-body hr  { border: none; border-top: 1px solid #1e293b; margin: 1.25rem 0; }
+    .md-body blockquote {
+      border-left: 3px solid #22d3ee; padding: 0.4rem 1rem;
+      color: #64748b; font-style: italic; margin: 0.75rem 0;
+      background: #0f172a; border-radius: 0 0.25rem 0.25rem 0;
+    }
+    .md-body ul, .md-body ol { color: #94a3b8; padding-left: 1.5rem; margin: 0.5rem 0; }
+    .md-body li { margin: 0.2rem 0; line-height: 1.6; }
+    .md-body code {
+      background: #1e293b; color: #22d3ee; padding: 0.1rem 0.35rem;
+      border-radius: 0.25rem; font-size: 0.8rem; font-family: 'JetBrains Mono', monospace;
+    }
+    .md-body pre  { background: #1e293b; padding: 1rem; border-radius: 0.5rem;
+                    overflow-x: auto; margin: 0.75rem 0; }
+    .md-body pre code { background: none; color: #e2e8f0; padding: 0; }
+    .md-body img {
+      max-width: 100%; border-radius: 0.5rem; margin: 1rem 0;
+      border: 1px solid #334155; display: block;
+    }
+    /* Markdown tables */
+    .md-body table { width: 100%; border-collapse: collapse; margin: 0.75rem 0; font-size: 0.875rem; }
+    .md-body thead th {
+      background: #1e293b; color: #64748b; text-transform: uppercase;
+      font-size: 0.7rem; letter-spacing: 0.08em;
+      padding: 0.5rem 0.75rem; text-align: left; border-bottom: 1px solid #334155;
+    }
+    .md-body tbody td { padding: 0.45rem 0.75rem; color: #cbd5e1; border-bottom: 1px solid #1e293b; }
+    .md-body tbody tr:hover td { background: #1e293b; }
+  </style>
+</head>
+
+<body class="bg-slate-900 text-slate-100 font-sans min-h-screen antialiased">
+
+  <!-- ── Navigation ───────────────────────────────────────────────── -->
+  <nav class="sticky top-0 z-50 border-b border-slate-800 bg-slate-900/90 backdrop-blur-sm">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between">
+      <!-- Logo -->
+      <a href="/" class="flex items-center gap-2 group">
+        <span class="text-xl">📊</span>
+        <span class="font-bold text-base tracking-tight text-white group-hover:text-cyan-400 transition">
+          Invest<span class="text-cyan-400">Analyzer</span>
+        </span>
+      </a>
+
+      <!-- Nav links -->
+      <div class="flex items-center gap-1">
+        <a href="/"
+           class="px-3 py-1.5 text-sm text-slate-400 hover:text-white hover:bg-slate-800 rounded-lg transition">
+          Dashboard
+        </a>
+        <a href="/generate"
+           class="ml-2 flex items-center gap-1.5 bg-cyan-500 hover:bg-cyan-400 text-slate-900
+                  font-semibold text-sm px-4 py-1.5 rounded-lg transition">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 4v16m8-8H4"/>
+          </svg>
+          Nuevo Informe
+        </a>
+      </div>
+    </div>
+  </nav>
+
+  <!-- ── Main content ──────────────────────────────────────────────── -->
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 py-8">
+    {% block content %}{% endblock %}
+  </main>
+
+  <!-- ── Footer ───────────────────────────────────────────────────── -->
+  <footer class="border-t border-slate-800 mt-16 py-6 text-center text-xs text-slate-600">
+    InvestAnalyzer · Generado automáticamente con fines informativos ·
+    <span class="text-slate-700">No constituye asesoramiento financiero</span>
+  </footer>
+
+</body>
+</html>

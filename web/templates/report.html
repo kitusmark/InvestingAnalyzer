@@ -1,0 +1,168 @@
+{% extends "base.html" %}
+{% block title %}{{ ticker }} — {{ company_name }}{% endblock %}
+
+{% block content %}
+
+<!-- ── Breadcrumb ───────────────────────────────────────────────────────── -->
+<nav class="flex items-center gap-2 text-xs text-slate-500 mb-6">
+  <a href="/" class="hover:text-cyan-400 transition">Dashboard</a>
+  <span>/</span>
+  <span class="text-slate-300 font-mono">{{ ticker }}</span>
+</nav>
+
+<!-- ── Company header ────────────────────────────────────────────────────── -->
+<div class="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4 mb-6">
+  <div>
+    <div class="flex items-center gap-3 mb-1">
+      <span class="font-mono text-base font-bold text-cyan-400 bg-slate-800 border border-slate-700
+                   px-3 py-1 rounded-lg">{{ ticker }}</span>
+
+      <!-- Signal badge -->
+      {% if data.signal == 'COMPRA' %}
+        <span class="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-bold
+                     bg-green-500/15 text-green-400 border border-green-500/30">
+          ✅ COMPRA
+        </span>
+      {% elif data.signal == 'VENTA' %}
+        <span class="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-bold
+                     bg-red-500/15 text-red-400 border border-red-500/30">
+          🔴 VENTA
+        </span>
+      {% else %}
+        <span class="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-bold
+                     bg-amber-500/15 text-amber-400 border border-amber-500/30">
+          ⚠️ MANTENER
+        </span>
+      {% endif %}
+
+      <!-- Trend badge -->
+      {% if data.trend == 'Alcista' %}
+        <span class="text-xs font-medium text-green-400">📈 Alcista</span>
+      {% elif data.trend == 'Bajista' %}
+        <span class="text-xs font-medium text-red-400">📉 Bajista</span>
+      {% else %}
+        <span class="text-xs font-medium text-amber-400">➡️ Lateral</span>
+      {% endif %}
+    </div>
+
+    <h1 class="text-2xl font-bold text-white">{{ company_name }}</h1>
+
+    {% if data.sector %}
+    <p class="text-xs text-slate-500 mt-1">
+      {{ data.sector }}
+      {% if data.country %} · {{ data.country }}{% endif %}
+    </p>
+    {% endif %}
+  </div>
+
+  <!-- Actions -->
+  <div class="flex items-center gap-2 shrink-0">
+    <a href="/generate?ticker={{ ticker }}"
+       class="flex items-center gap-1.5 bg-slate-800 hover:bg-slate-700 border border-slate-700
+              text-slate-300 hover:text-white text-sm px-3 py-2 rounded-lg transition">
+      <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+              d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0
+                 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
+      </svg>
+      Regenerar
+    </a>
+  </div>
+</div>
+
+<!-- ── Quick metrics ─────────────────────────────────────────────────────── -->
+<div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-3 mb-8">
+
+  {% macro metric(label, value, color='text-slate-200') %}
+  <div class="bg-slate-800 border border-slate-700 rounded-xl p-3 text-center">
+    <div class="text-xs text-slate-500 mb-1 uppercase tracking-wider truncate">{{ label }}</div>
+    <div class="text-sm font-semibold {{ color }} font-mono">{{ value or '—' }}</div>
+  </div>
+  {% endmacro %}
+
+  {{ metric('Precio', data.price_str) }}
+  {{ metric('Cap. Bursátil', data.market_cap_str) }}
+
+  {% if data.upside_pct is not none %}
+    {% if data.upside_pct >= 0 %}
+      {{ metric('Potencial', '+' ~ "%.1f"|format(data.upside_pct) ~ '%', 'text-green-400') }}
+    {% else %}
+      {{ metric('Potencial', "%.1f"|format(data.upside_pct) ~ '%', 'text-red-400') }}
+    {% endif %}
+  {% else %}
+    {{ metric('Potencial', '—') }}
+  {% endif %}
+
+  {% if data.cagr_5y_pct is not none %}
+    {% if data.cagr_5y_pct >= 0 %}
+      {{ metric('CAGR 5a', '+' ~ "%.1f"|format(data.cagr_5y_pct) ~ '%', 'text-green-400') }}
+    {% else %}
+      {{ metric('CAGR 5a', "%.1f"|format(data.cagr_5y_pct) ~ '%', 'text-red-400') }}
+    {% endif %}
+  {% else %}
+    {{ metric('CAGR 5a', '—') }}
+  {% endif %}
+
+  {% if data.sharpe is not none %}
+    {% if data.sharpe >= 0 %}
+      {{ metric('Sharpe', "%.2f"|format(data.sharpe), 'text-green-400') }}
+    {% else %}
+      {{ metric('Sharpe', "%.2f"|format(data.sharpe), 'text-red-400') }}
+    {% endif %}
+  {% else %}
+    {{ metric('Sharpe', '—') }}
+  {% endif %}
+
+  {% if data.rsi is not none %}
+    {% if data.rsi < 30 %}
+      {{ metric('RSI', "%.1f"|format(data.rsi), 'text-green-400') }}
+    {% elif data.rsi > 70 %}
+      {{ metric('RSI', "%.1f"|format(data.rsi), 'text-red-400') }}
+    {% else %}
+      {{ metric('RSI', "%.1f"|format(data.rsi)) }}
+    {% endif %}
+  {% else %}
+    {{ metric('RSI', '—') }}
+  {% endif %}
+
+</div>
+
+<!-- ── Report content + History sidebar ─────────────────────────────────── -->
+<div class="flex gap-6 items-start">
+
+  <!-- Markdown content -->
+  <div class="flex-1 min-w-0 bg-slate-800/50 border border-slate-700 rounded-xl p-6 md:p-8">
+    <div id="report-md" class="md-body"></div>
+  </div>
+
+  <!-- History sidebar -->
+  {% if history | length > 1 %}
+  <aside class="hidden lg:block w-56 shrink-0">
+    <div class="bg-slate-800 border border-slate-700 rounded-xl p-4 sticky top-20">
+      <h3 class="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-3">Historial</h3>
+      <div class="space-y-1">
+        {% for r in history %}
+        <a href="/report/{{ ticker }}?v={{ r.report_filename }}"
+           class="block px-2 py-1.5 rounded-lg text-xs hover:bg-slate-700 transition
+                  {% if loop.first %}text-cyan-400 bg-slate-700{% else %}text-slate-400{% endif %}">
+          <div class="font-medium">{{ r.generated_at_str }}</div>
+          <div class="text-slate-500 font-mono text-xs mt-0.5">{{ r.report_filename[-12:] }}</div>
+        </a>
+        {% endfor %}
+      </div>
+    </div>
+  </aside>
+  {% endif %}
+
+</div>
+
+<script>
+  const rawMd = {{ content | tojson }};
+  const el = document.getElementById('report-md');
+  if (el && typeof marked !== 'undefined') {
+    marked.setOptions({ breaks: true, gfm: true });
+    el.innerHTML = marked.parse(rawMd);
+  }
+</script>
+
+{% endblock %}

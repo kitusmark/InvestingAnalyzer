@@ -1,0 +1,292 @@
+{% extends "base.html" %}
+{% block title %}Nuevo Informe — InvestAnalyzer{% endblock %}
+
+{% block content %}
+
+<div class="max-w-2xl mx-auto">
+
+  <!-- Title -->
+  <div class="mb-8">
+    <h1 class="text-2xl font-bold text-white">Nuevo Informe</h1>
+    <p class="text-sm text-slate-400 mt-1">
+      Introduce el ticker de cualquier empresa cotizada (Yahoo Finance).
+    </p>
+  </div>
+
+  <div x-data="generator()" x-init="init()">
+
+    <!-- ── Form ──────────────────────────────────────────────────────── -->
+    <div x-show="!loading && !done"
+         class="bg-slate-800 border border-slate-700 rounded-xl p-6 space-y-5">
+
+      <!-- Ticker input -->
+      <div>
+        <label class="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2">
+          Ticker
+        </label>
+        <input
+          x-model="ticker"
+          @keydown.enter="submit"
+          type="text"
+          placeholder="AAPL, SAN.MC, 7203.T, LVMH.PA…"
+          autofocus
+          class="w-full bg-slate-900 border border-slate-700 rounded-lg px-4 py-3
+                 text-white placeholder-slate-500 font-mono text-sm
+                 focus:outline-none focus:border-cyan-500 focus:ring-1 focus:ring-cyan-500/40 transition"
+        >
+        <p class="text-xs text-slate-600 mt-1.5">
+          Ejemplos: <span class="font-mono text-slate-400">MSFT</span>,
+          <span class="font-mono text-slate-400">IBE.MC</span>,
+          <span class="font-mono text-slate-400">NVDA</span>,
+          <span class="font-mono text-slate-400">BNP.PA</span>
+        </p>
+      </div>
+
+      <!-- Options -->
+      <div>
+        <label class="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2">
+          Opciones
+        </label>
+        <div class="space-y-2">
+          <label class="flex items-center gap-3 cursor-pointer group">
+            <input type="checkbox" x-model="sinPrevision"
+                   class="w-4 h-4 rounded bg-slate-700 border-slate-600 accent-cyan-500 cursor-pointer">
+            <div>
+              <span class="text-sm text-slate-300 group-hover:text-white transition">Sin previsión Prophet</span>
+              <span class="ml-2 text-xs text-slate-600">~40s más rápido</span>
+            </div>
+          </label>
+          <label class="flex items-center gap-3 cursor-pointer group">
+            <input type="checkbox" x-model="sinGraficos"
+                   class="w-4 h-4 rounded bg-slate-700 border-slate-600 accent-cyan-500 cursor-pointer">
+            <div>
+              <span class="text-sm text-slate-300 group-hover:text-white transition">Sin gráficos</span>
+              <span class="ml-2 text-xs text-slate-600">~10s más rápido</span>
+            </div>
+          </label>
+          <label class="flex items-center gap-3 cursor-pointer group">
+            <input type="checkbox" x-model="sinCnmv"
+                   class="w-4 h-4 rounded bg-slate-700 border-slate-600 accent-cyan-500 cursor-pointer">
+            <div>
+              <span class="text-sm text-slate-300 group-hover:text-white transition">Sin datos CNMV</span>
+              <span class="ml-2 text-xs text-slate-600">Solo para empresas españolas</span>
+            </div>
+          </label>
+        </div>
+      </div>
+
+      <!-- Error -->
+      <div x-show="error && !loading" x-text="error"
+           class="text-xs text-red-400 bg-red-500/10 border border-red-500/20 rounded-lg px-4 py-2.5">
+      </div>
+
+      <!-- Submit -->
+      <button
+        @click="submit"
+        :disabled="!ticker.trim()"
+        class="w-full bg-cyan-500 hover:bg-cyan-400 disabled:opacity-40 disabled:cursor-not-allowed
+               text-slate-900 font-bold text-sm py-3 rounded-lg transition"
+      >
+        Generar Informe
+      </button>
+    </div>
+
+    <!-- ── Progress ───────────────────────────────────────────────────── -->
+    <div x-show="loading && !done"
+         class="bg-slate-800 border border-slate-700 rounded-xl p-6 space-y-5">
+
+      <!-- Header -->
+      <div class="flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <!-- Spinner -->
+          <svg class="animate-spin w-4 h-4 text-cyan-400" fill="none" viewBox="0 0 24 24">
+            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"/>
+            <path class="opacity-75" fill="currentColor"
+                  d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"/>
+          </svg>
+          <span class="text-sm text-white font-semibold">
+            Analizando <span class="text-cyan-400 font-mono" x-text="ticker.toUpperCase()"></span>…
+          </span>
+        </div>
+        <span class="text-xs text-slate-500 font-mono" x-text="progress + '%'"></span>
+      </div>
+
+      <!-- Progress bar -->
+      <div class="w-full bg-slate-700 rounded-full h-1.5 overflow-hidden">
+        <div class="h-1.5 bg-gradient-to-r from-cyan-500 to-blue-500 rounded-full transition-all duration-500"
+             :style="`width: ${progress}%`"></div>
+      </div>
+
+      <!-- Current step -->
+      <p class="text-xs text-cyan-400/80 font-mono min-h-[1rem]" x-text="currentStep"></p>
+
+      <!-- Log area -->
+      <div x-ref="logbox"
+           class="bg-slate-900 border border-slate-700 rounded-lg p-3 h-52 overflow-y-auto font-mono
+                  text-xs space-y-0.5 scroll-smooth">
+        <template x-for="(line, i) in logs" :key="i">
+          <div :class="line.type === 'error' ? 'text-red-400' : 'text-slate-400'"
+               x-text="line.text"></div>
+        </template>
+      </div>
+
+      <!-- Error during generation -->
+      <div x-show="error"
+           class="text-xs text-red-400 bg-red-500/10 border border-red-500/20 rounded-lg px-4 py-2.5"
+           x-text="error">
+      </div>
+    </div>
+
+    <!-- ── Done ───────────────────────────────────────────────────────── -->
+    <div x-show="done"
+         class="bg-slate-800 border border-green-500/30 rounded-xl p-8 text-center space-y-4">
+      <div class="text-4xl">✅</div>
+      <h2 class="text-xl font-bold text-white">Informe generado</h2>
+      <p class="text-sm text-slate-400">
+        El análisis de <span class="text-cyan-400 font-mono font-bold" x-text="ticker.toUpperCase()"></span>
+        está listo.
+      </p>
+      <div class="flex flex-col sm:flex-row gap-3 justify-center pt-2">
+        <a :href="'/report/' + ticker.toUpperCase()"
+           class="bg-cyan-500 hover:bg-cyan-400 text-slate-900 font-bold text-sm
+                  px-6 py-2.5 rounded-lg transition">
+          Ver Informe →
+        </a>
+        <button
+          @click="reset"
+          class="bg-slate-700 hover:bg-slate-600 text-slate-300 text-sm px-6 py-2.5 rounded-lg transition">
+          Nuevo Informe
+        </button>
+      </div>
+    </div>
+
+  </div><!-- /x-data -->
+</div>
+
+<script>
+function generator() {
+  return {
+    ticker:       '',
+    sinPrevision: false,
+    sinGraficos:  false,
+    sinCnmv:      false,
+    loading:      false,
+    done:         false,
+    error:        '',
+    logs:         [],
+    progress:     0,
+    currentStep:  '',
+
+    STEPS: [
+      { re: /Obteniendo datos|fetching/i,            pct: 10 },
+      { re: /CNMV|Enriquecer|consultando CNMV/i,     pct: 25 },
+      { re: /fundamentales/i,                        pct: 40 },
+      { re: /hist[oó]rico/i,                         pct: 55 },
+      { re: /[Pp]rophet|previsi[oó]n/i,              pct: 65 },
+      { re: /analistas/i,                            pct: 75 },
+      { re: /gr[aá]ficos/i,                          pct: 85 },
+      { re: /Construyendo|informe/i,                 pct: 92 },
+    ],
+
+    init() {
+      // Pre-fill ticker from URL param
+      const params = new URLSearchParams(window.location.search);
+      const t = params.get('ticker');
+      if (t) this.ticker = t;
+    },
+
+    async submit() {
+      const t = this.ticker.trim().toUpperCase();
+      if (!t) return;
+
+      this.loading = true;
+      this.done    = false;
+      this.error   = '';
+      this.logs    = [];
+      this.progress = 5;
+      this.currentStep = 'Iniciando…';
+
+      const fd = new FormData();
+      fd.append('ticker', t);
+      if (this.sinPrevision) fd.append('sin_prevision', '1');
+      if (this.sinGraficos)  fd.append('sin_graficos',  '1');
+      if (this.sinCnmv)      fd.append('sin_cnmv',      '1');
+
+      let jobId;
+      try {
+        const res = await fetch('/generate/start', { method: 'POST', body: fd });
+        if (!res.ok) {
+          const err = await res.json().catch(() => ({}));
+          throw new Error(err.detail || `Error HTTP ${res.status}`);
+        }
+        const data = await res.json();
+        jobId = data.job_id;
+      } catch (e) {
+        this.error   = e.message;
+        this.loading = false;
+        return;
+      }
+
+      // Open SSE stream
+      const es = new EventSource(`/generate/stream/${jobId}`);
+
+      es.onmessage = (ev) => {
+        const item = JSON.parse(ev.data);
+
+        if (item.type === 'log') {
+          this.logs.push({ text: item.text, type: 'log' });
+          // Update progress and step label
+          for (const step of this.STEPS) {
+            if (step.re.test(item.text) && step.pct > this.progress) {
+              this.progress   = step.pct;
+              this.currentStep = item.text.substring(0, 60);
+              break;
+            }
+          }
+          // Auto-scroll log
+          this.$nextTick(() => {
+            const box = this.$refs.logbox;
+            if (box) box.scrollTop = box.scrollHeight;
+          });
+
+        } else if (item.type === 'done') {
+          this.progress    = 100;
+          this.currentStep = '✅ Completado';
+          es.close();
+          setTimeout(() => { this.loading = false; this.done = true; }, 600);
+
+        } else if (item.type === 'error') {
+          this.error = item.text;
+          this.logs.push({ text: '❌ ' + item.text, type: 'error' });
+          es.close();
+          this.loading = false;
+
+        } else if (item.type === 'end') {
+          es.close();
+          if (!this.done && !this.error) { this.loading = false; this.done = true; }
+        }
+      };
+
+      es.onerror = () => {
+        if (!this.done) {
+          this.error   = 'Se perdió la conexión con el servidor.';
+          this.loading = false;
+        }
+        es.close();
+      };
+    },
+
+    reset() {
+      this.ticker      = '';
+      this.loading     = false;
+      this.done        = false;
+      this.error       = '';
+      this.logs        = [];
+      this.progress    = 0;
+      this.currentStep = '';
+    },
+  }
+}
+</script>
+
+{% endblock %}

@@ -1,0 +1,330 @@
+{% extends "base.html" %}
+{% block title %}Dashboard — InvestAnalyzer{% endblock %}
+
+{% block content %}
+
+<!-- ── Stats bar ────────────────────────────────────────────────────────── -->
+<div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-8">
+  <div class="bg-slate-800 border border-slate-700 rounded-xl p-4">
+    <div class="text-2xl font-bold text-white">{{ total }}</div>
+    <div class="text-xs text-slate-400 mt-0.5 uppercase tracking-wider">Empresas</div>
+  </div>
+  <div class="bg-green-500/10 border border-green-500/20 rounded-xl p-4">
+    <div class="text-2xl font-bold text-green-400">{{ buy_count }}</div>
+    <div class="text-xs text-green-600 mt-0.5 uppercase tracking-wider">Compra</div>
+  </div>
+  <div class="bg-amber-500/10 border border-amber-500/20 rounded-xl p-4">
+    <div class="text-2xl font-bold text-amber-400">{{ hold_count }}</div>
+    <div class="text-xs text-amber-600 mt-0.5 uppercase tracking-wider">Mantener</div>
+  </div>
+  <div class="bg-red-500/10 border border-red-500/20 rounded-xl p-4">
+    <div class="text-2xl font-bold text-red-400">{{ sell_count }}</div>
+    <div class="text-xs text-red-600 mt-0.5 uppercase tracking-wider">Venta</div>
+  </div>
+</div>
+
+<!-- ── Rankings ─────────────────────────────────────────────────────────── -->
+{% if top_buy or top_sell %}
+<div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
+
+  <!-- Top Compra -->
+  {% if top_buy %}
+  <div class="bg-slate-800 border border-slate-700 rounded-xl p-5">
+    <div class="flex items-center gap-2 mb-4">
+      <span class="text-lg">🏆</span>
+      <h2 class="text-sm font-semibold text-green-400 uppercase tracking-widest">Alto Potencial (&gt;20%)</h2>
+    </div>
+    <div class="space-y-2">
+      {% for c in top_buy %}
+      <a href="/report/{{ c.ticker }}"
+         class="flex items-center justify-between p-2.5 rounded-lg hover:bg-slate-700/60 transition group">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <span class="font-mono text-xs font-bold text-cyan-400 bg-slate-900 px-2 py-0.5 rounded">
+            {{ c.ticker }}
+          </span>
+          <span class="text-sm text-slate-300 truncate group-hover:text-white transition">
+            {{ c.company_name }}
+          </span>
+        </div>
+        <div class="flex items-center gap-2 ml-2 shrink-0">
+          {% if c.upside_pct is not none %}
+          <span class="text-sm font-semibold {% if c.upside_pct >= 0 %}text-green-400{% else %}text-red-400{% endif %}">
+            {% if c.upside_pct >= 0 %}+{% endif %}{{ "%.1f"|format(c.upside_pct) }}%
+          </span>
+          {% endif %}
+          <span class="text-xs text-slate-500">→</span>
+        </div>
+      </a>
+      {% endfor %}
+    </div>
+  </div>
+  {% endif %}
+
+  <!-- Top Venta -->
+  {% if top_sell %}
+  <div class="bg-slate-800 border border-slate-700 rounded-xl p-5">
+    <div class="flex items-center gap-2 mb-4">
+      <span class="text-lg">🔴</span>
+      <h2 class="text-sm font-semibold text-red-400 uppercase tracking-widest">Bajo Potencial (&lt;10%)</h2>
+    </div>
+    <div class="space-y-2">
+      {% for c in top_sell %}
+      <a href="/report/{{ c.ticker }}"
+         class="flex items-center justify-between p-2.5 rounded-lg hover:bg-slate-700/60 transition group">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <span class="font-mono text-xs font-bold text-cyan-400 bg-slate-900 px-2 py-0.5 rounded">
+            {{ c.ticker }}
+          </span>
+          <span class="text-sm text-slate-300 truncate group-hover:text-white transition">
+            {{ c.company_name }}
+          </span>
+        </div>
+        <div class="flex items-center gap-2 ml-2 shrink-0">
+          {% if c.upside_pct is not none %}
+          <span class="text-sm font-semibold {% if c.upside_pct >= 0 %}text-green-400{% else %}text-red-400{% endif %}">
+            {% if c.upside_pct >= 0 %}+{% endif %}{{ "%.1f"|format(c.upside_pct) }}%
+          </span>
+          {% endif %}
+          <span class="text-xs text-slate-500">→</span>
+        </div>
+      </a>
+      {% endfor %}
+    </div>
+  </div>
+  {% endif %}
+
+</div>
+{% endif %}
+
+<!-- ── Screener ──────────────────────────────────────────────────────────── -->
+<div x-data="screener()" x-cloak>
+
+  <!-- Controls -->
+  <div class="flex flex-col sm:flex-row gap-3 mb-4">
+    <!-- Search -->
+    <div class="relative flex-1">
+      <svg class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500"
+           fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+              d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
+      </svg>
+      <input
+        x-model="search"
+        type="text"
+        placeholder="Buscar ticker o empresa…"
+        class="w-full bg-slate-800 border border-slate-700 rounded-lg pl-9 pr-4 py-2
+               text-sm text-slate-100 placeholder-slate-500 focus:outline-none
+               focus:border-cyan-500 focus:ring-1 focus:ring-cyan-500/50 transition"
+      >
+    </div>
+
+    <!-- Filter chips -->
+    <div class="flex gap-2">
+      <template x-for="f in filters" :key="f.val">
+        <button
+          @click="filter = f.val"
+          :class="filter === f.val ? f.activeClass : 'bg-slate-800 border-slate-700 text-slate-400 hover:text-white'"
+          class="px-3 py-1.5 text-xs font-semibold border rounded-lg transition"
+          x-text="f.label"
+        ></button>
+      </template>
+    </div>
+
+    <!-- Sort selector -->
+    <select
+      x-model="sortKey"
+      @change="sortDir = -1"
+      class="bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm
+             text-slate-300 focus:outline-none focus:border-cyan-500 transition cursor-pointer"
+    >
+      <option value="signal_score">Señal</option>
+      <option value="upside_pct">Potencial analistas</option>
+      <option value="cagr_5y_pct">CAGR 5 años</option>
+      <option value="sharpe">Sharpe Ratio</option>
+      <option value="rsi">RSI</option>
+      <option value="ytd_pct">YTD</option>
+      <option value="generated_at">Fecha informe</option>
+    </select>
+
+    <button
+      @click="sortDir *= -1"
+      class="bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-slate-400
+             hover:text-white hover:border-slate-600 transition text-sm"
+      :title="sortDir === -1 ? 'Descendente' : 'Ascendente'"
+    >
+      <span x-text="sortDir === -1 ? '↓' : '↑'"></span>
+    </button>
+  </div>
+
+  <!-- Count -->
+  <p class="text-xs text-slate-500 mb-3" x-text="`${filtered.length} empresa${filtered.length !== 1 ? 's' : ''}`"></p>
+
+  <!-- Table -->
+  <div class="overflow-x-auto rounded-xl border border-slate-700">
+    <table class="w-full text-sm">
+      <thead>
+        <tr class="bg-slate-800/80 text-left">
+          <th class="px-4 py-3 text-xs text-slate-500 font-medium uppercase tracking-wider">Ticker</th>
+          <th class="px-4 py-3 text-xs text-slate-500 font-medium uppercase tracking-wider">Empresa</th>
+          <th class="px-4 py-3 text-xs text-slate-500 font-medium uppercase tracking-wider">Señal</th>
+          <th class="px-4 py-3 text-xs text-slate-500 font-medium uppercase tracking-wider text-right">Potencial</th>
+          <th class="px-4 py-3 text-xs text-slate-500 font-medium uppercase tracking-wider">Tendencia</th>
+          <th class="px-4 py-3 text-xs text-slate-500 font-medium uppercase tracking-wider text-right">CAGR 5a</th>
+          <th class="px-4 py-3 text-xs text-slate-500 font-medium uppercase tracking-wider text-right">Sharpe</th>
+          <th class="px-4 py-3 text-xs text-slate-500 font-medium uppercase tracking-wider text-right">RSI</th>
+          <th class="px-4 py-3 text-xs text-slate-500 font-medium uppercase tracking-wider">Informe</th>
+          <th class="px-4 py-3"></th>
+        </tr>
+      </thead>
+      <tbody>
+        <template x-if="filtered.length === 0">
+          <tr>
+            <td colspan="10" class="px-4 py-12 text-center text-slate-500 text-sm">
+              No se encontraron empresas
+            </td>
+          </tr>
+        </template>
+
+        <template x-for="c in filtered" :key="c.ticker">
+          <tr class="border-t border-slate-800 hover:bg-slate-800/60 transition cursor-pointer"
+              @click="window.location='/report/'+c.ticker">
+            <!-- Ticker -->
+            <td class="px-4 py-3">
+              <span class="font-mono text-xs font-bold text-cyan-400 bg-slate-900 px-2 py-0.5 rounded"
+                    x-text="c.ticker"></span>
+            </td>
+            <!-- Empresa -->
+            <td class="px-4 py-3 max-w-[200px]">
+              <span class="text-slate-200 truncate block" x-text="c.company_name"></span>
+              <span class="text-xs text-slate-500" x-text="c.country || ''"></span>
+            </td>
+            <!-- Señal -->
+            <td class="px-4 py-3">
+              <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold border"
+                    :class="signalClass(c.signal)"
+                    x-text="c.signal"></span>
+            </td>
+            <!-- Potencial analistas -->
+            <td class="px-4 py-3 text-right font-mono text-sm"
+                :class="pctColor(c.upside_pct)"
+                x-text="fmtPct(c.upside_pct)"></td>
+            <!-- Tendencia -->
+            <td class="px-4 py-3">
+              <span :class="trendColor(c.trend)" x-text="trendIcon(c.trend) + ' ' + (c.trend||'—')"></span>
+            </td>
+            <!-- CAGR 5a -->
+            <td class="px-4 py-3 text-right font-mono text-sm"
+                :class="pctColor(c.cagr_5y_pct)"
+                x-text="fmtPct(c.cagr_5y_pct)"></td>
+            <!-- Sharpe -->
+            <td class="px-4 py-3 text-right font-mono text-sm"
+                :class="pctColor(c.sharpe)"
+                x-text="c.sharpe != null ? c.sharpe.toFixed(2) : '—'"></td>
+            <!-- RSI -->
+            <td class="px-4 py-3 text-right font-mono text-sm"
+                :class="rsiColor(c.rsi)"
+                x-text="c.rsi != null ? c.rsi.toFixed(1) : '—'"></td>
+            <!-- Fecha -->
+            <td class="px-4 py-3">
+              <span class="text-xs" :class="dateColor(c.generated_at)" x-text="c.generated_at_str"></span>
+            </td>
+            <!-- Acción -->
+            <td class="px-4 py-3 text-right">
+              <a :href="'/report/'+c.ticker" @click.stop
+                 class="text-xs text-cyan-500 hover:text-cyan-300 transition font-medium">Ver →</a>
+            </td>
+          </tr>
+        </template>
+      </tbody>
+    </table>
+  </div>
+
+  <!-- Empty state -->
+  <div x-show="!filtered.length && !search && filter === 'all'"
+       class="text-center py-20 text-slate-500">
+    <div class="text-5xl mb-4">📂</div>
+    <p class="text-base font-medium text-slate-400">No hay informes todavía</p>
+    <p class="text-sm mt-1">
+      <a href="/generate" class="text-cyan-400 hover:underline">Genera el primer informe →</a>
+    </p>
+  </div>
+
+</div>
+
+<script>
+const _companies = {{ companies | tojson }};
+
+function screener() {
+  return {
+    companies: _companies,
+    search:    '',
+    filter:    'all',
+    sortKey:   'signal_score',
+    sortDir:   -1,
+
+    filters: [
+      { val: 'all',      label: 'Todas',    activeClass: 'bg-slate-600 border-slate-500 text-white' },
+      { val: 'COMPRA',   label: '✅ Compra', activeClass: 'bg-green-500/20 border-green-500/30 text-green-400' },
+      { val: 'MANTENER', label: '⚠️ Hold',   activeClass: 'bg-amber-500/20 border-amber-500/30 text-amber-400' },
+      { val: 'VENTA',    label: '🔴 Venta',  activeClass: 'bg-red-500/20 border-red-500/30 text-red-400' },
+    ],
+
+    get filtered() {
+      const q = this.search.toLowerCase();
+      return this.companies
+        .filter(c => !q || c.ticker.toLowerCase().includes(q) ||
+                          (c.company_name||'').toLowerCase().includes(q))
+        .filter(c => this.filter === 'all' || c.signal === this.filter)
+        .sort((a, b) => {
+          let av = a[this.sortKey], bv = b[this.sortKey];
+          const nullVal = this.sortDir === -1 ? -Infinity : Infinity;
+          if (av == null) av = nullVal;
+          if (bv == null) bv = nullVal;
+          if (typeof av === 'string') return this.sortDir * av.localeCompare(bv);
+          return this.sortDir * (av - bv);
+        });
+    },
+
+    signalClass(s) {
+      return { COMPRA:   'bg-green-500/15 text-green-400 border-green-500/30',
+               MANTENER: 'bg-amber-500/15 text-amber-400 border-amber-500/30',
+               VENTA:    'bg-red-500/15 text-red-400 border-red-500/30' }[s]
+             || 'bg-slate-700 text-slate-400 border-slate-600';
+    },
+
+    trendIcon(t) {
+      return { Alcista: '📈', Bajista: '📉', Lateral: '➡️' }[t] || '';
+    },
+    trendColor(t) {
+      return { Alcista: 'text-green-400', Bajista: 'text-red-400', Lateral: 'text-amber-400' }[t]
+             || 'text-slate-400';
+    },
+
+    fmtPct(v) {
+      if (v == null) return '—';
+      return (v >= 0 ? '+' : '') + v.toFixed(2) + '%';
+    },
+    pctColor(v) {
+      if (v == null) return 'text-slate-500';
+      return v >= 0 ? 'text-green-400' : 'text-red-400';
+    },
+
+    rsiColor(v) {
+      if (v == null) return 'text-slate-500';
+      if (v < 30) return 'text-green-400';
+      if (v > 70) return 'text-red-400';
+      return 'text-slate-300';
+    },
+
+    dateColor(iso) {
+      if (!iso) return 'text-slate-500';
+      const days = (Date.now() - new Date(iso)) / 86400000;
+      if (days > 30) return 'text-red-400';
+      if (days > 7)  return 'text-amber-400';
+      return 'text-slate-400';
+    },
+  }
+}
+</script>
+
+{% endblock %}
